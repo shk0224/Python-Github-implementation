@@ -1,0 +1,4 @@
+name,full_name,category,private,archived,language,updated_at,default_branch,html_url,topics
+github-services,github/github-services,API,False,True,Ruby,2026-02-08T09:07:52Z,master,https://github.com/github/github-services,
+u2f-api,github/u2f-api,API,False,True,JavaScript,2024-12-24T22:09:52Z,master,https://github.com/github/u2f-api,
+services-implementation-challenge,github/services-implementation-challenge,API,False,True,Java,2024-12-24T19:50:11Z,master,https://github.com/github/services-implementation-challenge,

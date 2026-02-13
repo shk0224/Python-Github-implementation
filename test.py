@@ -6,19 +6,9 @@ import requests
 
 
 # ----------------------------
-# 1) Get value from environment variable
+# Get value from environment variable (optional helper)
 # ----------------------------
 def _get_env_value(key_name: str) -> str:
-    """
-    Gets a value from environment variables.
-
-    Why:
-      - We do not store the token inside the code.
-      - This keeps the code secure.
-
-    Returns:
-      - The value as a string.
-    """
     value = os.getenv(key_name)
 
     if value is None:
@@ -33,34 +23,26 @@ def _get_env_value(key_name: str) -> str:
 
 
 # ----------------------------
-# 2) Create headers for GitHub API
+# Create headers for GitHub API (token is OPTIONAL)
+# - If token is provided, we add Authorization header
+# - If token is not provided, we do public read-only calls
 # ----------------------------
-def _build_headers(token: str) -> dict:
-    """
-    Creates headers for GitHub API requests.
-
-    We need:
-      - Authorization (token)
-      - Accept header (JSON format)
-    """
-    return {
-        "Authorization": f"token {token}",
+def _build_headers(token: str | None) -> dict:
+    headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
 
+    if token is not None and token.strip() != "":
+        headers["Authorization"] = f"token {token}"
+
+    return headers
+
 
 # ----------------------------
-# 3) Find next page link (for pagination)
+# Find next page link (pagination)
 # ----------------------------
 def _parse_next_link(link_header: str | None) -> str | None:
-    """
-    GitHub returns data in pages.
-    This function checks if there is a "next page".
-
-    If next page exists → return its URL
-    If not → return None
-    """
     if link_header is None:
         return None
 
@@ -78,22 +60,14 @@ def _parse_next_link(link_header: str | None) -> str | None:
 
 
 # ----------------------------
-# 4) Get all repos from the organization
+# Get all repos from an organization (read-only)
+# NOTE: set per_page=10 for quick test, per_page=100 for full run
 # ----------------------------
-def _get_all_org_repos(org: str, headers: dict) -> list[dict]:
-    """
-    Gets ALL repositories from a GitHub organization.
-
-    Steps:
-      1) Call GitHub API
-      2) Save repos from current page
-      3) Check if next page exists
-      4) Repeat until done
-    """
+def _get_all_org_repos(org: str, headers: dict, per_page: int = 10) -> list[dict]:
     repos = []
 
     url = f"https://api.github.com/orgs/{org}/repos"
-    params = {"per_page": 100, "type": "all"}
+    params = {"per_page": per_page, "type": "all"}
 
     next_url = url
 
@@ -120,19 +94,9 @@ def _get_all_org_repos(org: str, headers: dict) -> list[dict]:
 
 
 # ----------------------------
-# 5) Detect if repo is UI or API
+# Detect if repo is UI or API
 # ----------------------------
 def _classify_repo(repo_name: str, topics: list[str]) -> str:
-    """
-    Decides if a repo is:
-      - UI (frontend)
-      - API (backend)
-      - BOTH
-      - UNKNOWN
-
-    First checks topics.
-    If no topics match, checks repo name.
-    """
     name = repo_name.lower()
     topics_lower = [t.lower() for t in topics]
 
@@ -176,13 +140,9 @@ def _classify_repo(repo_name: str, topics: list[str]) -> str:
 
 
 # ----------------------------
-# 6) Create simple report row
+# Create simple report row
 # ----------------------------
 def _extract_repo_row(repo: dict) -> dict:
-    """
-    Creates a smaller dictionary from the full repo data.
-    This makes CSV export easier.
-    """
     topics = repo.get("topics", []) or []
 
     return {
@@ -200,12 +160,9 @@ def _extract_repo_row(repo: dict) -> dict:
 
 
 # ----------------------------
-# 7) Save data to CSV file
+# Save data to CSV file
 # ----------------------------
 def _write_csv(file_path: str, rows: list[dict]) -> None:
-    """
-    Saves rows into a CSV file.
-    """
     if not rows:
         return
 
@@ -221,33 +178,19 @@ def _write_csv(file_path: str, rows: list[dict]) -> None:
 
 # =========================================================
 # MAIN FUNCTION (READ ONLY)
+# - Token optional
+# - Default org is "github" for public testing
+# - Creates CSV reports
 # =========================================================
 def collect_repo_info_read_only(
-    org: str | None = None,
+    org: str = "github",
     token: str | None = None,
-    csv_prefix: str = "repos",
-    export_csv: bool = True
+    csv_prefix: str = "team250",
+    export_csv: bool = True,
+    per_page: int = 10
 ) -> dict:
-    """
-    Main function:
-
-      - Reads all repos
-      - Classifies them
-      - Exports CSV files (optional)
-
-    IMPORTANT:
-      - This does NOT change anything in GitHub.
-      - It only reads data.
-    """
-
-    if token is None:
-        token = _get_env_value("GITHUB_TOKEN")
-
-    if org is None:
-        org = _get_env_value("GITHUB_ORG")
-
     headers = _build_headers(token)
-    repos = _get_all_org_repos(org, headers)
+    repos = _get_all_org_repos(org, headers, per_page=per_page)
 
     all_rows = [_extract_repo_row(repo) for repo in repos]
 
@@ -284,5 +227,10 @@ def collect_repo_info_read_only(
 
 
 if __name__ == "__main__":
-    summary = collect_repo_info_read_only(csv_prefix="team250")
+    # Quick test: per_page=10 (fast)
+    summary = collect_repo_info_read_only(org="github", token=None, csv_prefix="team250", export_csv=True, per_page=10)
     print(summary)
+
+    # Full run (slower / more repos): set per_page=100
+    # summary_full = collect_repo_info_read_only(org="github", token=None, csv_prefix="team250_full", export_csv=True, per_page=100)
+    # print(summary_full)
